@@ -28,6 +28,10 @@ import {
   PaginationLink,
   PaginationNext,
   PaginationPrevious,
+  type LatLng,
+  latLngOf,
+  LocationField,
+  googleMapsUrl,
   PasswordInput,
   ScaleBadge,
   ScaleChoice,
@@ -47,6 +51,7 @@ import {
 import {
   CameraIcon,
   KeyRoundIcon,
+  MapPinIcon,
   PackageIcon,
   PencilIcon,
   PlusIcon,
@@ -82,6 +87,7 @@ function NewQuarryModal({ onClose }: { onClose: () => void }) {
   const [districtId, setDistrictId] = useState('');
   // Aksariyat karyerlarda tarozi yo'q — standart shu, kerak bo'lsa bir bosishda.
   const [hasScale, setHasScale] = useState(false);
+  const [location, setLocation] = useState<LatLng | null | 'invalid'>(null);
   const [err, setErr] = useState('');
 
   const pending = create.isPending || createUser.isPending;
@@ -94,6 +100,10 @@ function NewQuarryModal({ onClose }: { onClose: () => void }) {
       setErr('Tuman tanlang');
       return;
     }
+    if (location === 'invalid') {
+      setErr(t('loc_invalid'));
+      return;
+    }
     try {
       const code = `${slugCode(name)}-Q${Date.now().toString().slice(-5)}`;
       const quarry = await create.mutateAsync({
@@ -101,6 +111,8 @@ function NewQuarryModal({ onClose }: { onClose: () => void }) {
         code,
         district_id: district.id,
         has_scale: hasScale,
+        latitude: location?.lat ?? null,
+        longitude: location?.lng ?? null,
       });
       await createUser.mutateAsync({
         username: login,
@@ -149,6 +161,7 @@ function NewQuarryModal({ onClose }: { onClose: () => void }) {
         </Select>
       </div>
       <ScaleChoice value={hasScale} onChange={setHasScale} disabled={pending} />
+      <LocationField initial={null} onChange={setLocation} disabled={pending} />
     </ModalForm>
   );
 }
@@ -164,6 +177,7 @@ function EditQuarryModal({ quarry, onClose }: { quarry: Quarry; onClose: () => v
     quarry.status === 'suspended' ? 'suspended' : 'active',
   );
   const [hasScale, setHasScale] = useState(quarry.has_scale);
+  const [location, setLocation] = useState<LatLng | null | 'invalid'>(latLngOf(quarry));
   // null = untouched (operator loads async, so seed lazily from the fetch)
   const [login, setLogin] = useState<string | null>(null);
   const [password, setPassword] = useState('');
@@ -174,8 +188,21 @@ function EditQuarryModal({ quarry, onClose }: { quarry: Quarry; onClose: () => v
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setErr('');
+    if (location === 'invalid') {
+      setErr(t('loc_invalid'));
+      return;
+    }
     try {
-      await update.mutateAsync({ id: quarry.id, body: { name, status, has_scale: hasScale } });
+      await update.mutateAsync({
+        id: quarry.id,
+        body: {
+          name,
+          status,
+          has_scale: hasScale,
+          latitude: location?.lat ?? null,
+          longitude: location?.lng ?? null,
+        },
+      });
       if (operator) {
         const newLogin = login?.trim();
         const body = {
@@ -222,6 +249,8 @@ function EditQuarryModal({ quarry, onClose }: { quarry: Quarry; onClose: () => v
           {t('scale_off_note')}
         </p>
       )}
+
+      <LocationField initial={latLngOf(quarry)} onChange={setLocation} disabled={pending} />
 
       <div className="mt-1 border-t pt-3">
         <div className="text-muted-foreground mb-2 text-xs font-semibold">{t('q_operator')}</div>
@@ -510,13 +539,29 @@ function QuarryTable({
         <TableBody>
           {slice.map((it) => {
             const d = districtMap.get(it.district_id);
+            const point = latLngOf(it);
             return (
               <TableRow
                 key={it.id}
                 className="border-t border-b-0 border-[#f1f5f9] hover:bg-[#f8fafc]"
               >
                 <TableCell className="px-[18px] py-[13px] text-sm font-medium">
-                  {it.name}
+                  <span className="inline-flex items-center gap-1.5">
+                    {it.name}
+                    {/* Joylashuvi kiritilgan karyer — bir bosishda xaritada. */}
+                    {point && (
+                      <a
+                        href={googleMapsUrl(point)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={t('loc_open')}
+                        aria-label={t('loc_open')}
+                        className="grid size-6 place-items-center rounded-md text-primary hover:bg-primary/10"
+                      >
+                        <MapPinIcon className="size-3.5" strokeWidth={2} />
+                      </a>
+                    )}
+                  </span>
                 </TableCell>
                 <TableCell className="px-[18px] py-[13px] text-sm text-[#475569]">
                   {d ? districtName(d) : '—'}

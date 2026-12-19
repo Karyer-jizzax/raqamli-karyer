@@ -287,3 +287,28 @@ async def test_has_scale_flag_guards_scale_post(client: httpx.AsyncClient, seede
     assert (await _make_post(client, admin, qid, role="tarozi")).status_code == 409
     agent = (await client.get(f"/api/v1/quarries/{qid}/agent", headers=admin)).json()
     assert agent["has_scale"] is False
+
+
+@pytest.mark.asyncio
+async def test_quarry_location_set_and_clear(client: httpx.AsyncClient, seeded: None) -> None:
+    """Joylashuv ikki son bilan yoziladi va o'chiriladi; yarim nuqta va
+    chegaradan tashqari qiymat rad etiladi."""
+    admin = auth_header(await login(client, "admin", "admin123"))
+    quarry = await _make_quarry(client, admin)
+    url = f"/api/v1/quarries/{quarry['id']}"
+    assert quarry["latitude"] is None and quarry["longitude"] is None
+
+    ok = await client.patch(url, json={"latitude": 40.1234, "longitude": 67.8421}, headers=admin)
+    assert ok.status_code == 200, ok.text
+    assert (ok.json()["latitude"], ok.json()["longitude"]) == (40.1234, 67.8421)
+
+    assert (await client.patch(url, json={"latitude": 40.0}, headers=admin)).status_code == 422
+    bad = await client.patch(url, json={"latitude": 95, "longitude": 67}, headers=admin)
+    assert bad.status_code == 422
+
+    # Boshqa maydon tahriri joylashuvga tegmaydi.
+    renamed = await client.patch(url, json={"name": "Yangi nom"}, headers=admin)
+    assert renamed.json()["latitude"] == 40.1234
+
+    cleared = await client.patch(url, json={"latitude": None, "longitude": None}, headers=admin)
+    assert cleared.json()["latitude"] is None and cleared.json()["longitude"] is None

@@ -1,9 +1,9 @@
 """Quarry / post / camera DTOs."""
 
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 QuarryStatus = Literal["active", "suspended"]
 CameraKind = Literal["plate", "record"]
@@ -11,6 +11,14 @@ CameraBrand = Literal["dahua", "hikvision"]
 # Nazorat nuqtasining zanjirdagi o'rni — models.quarry.POST_ROLES bilan bir xil.
 PostRole = Literal["kon", "kon_kirish", "kon_chiqish", "tarozi", "drabilka"]
 PostDirection = Literal["enter", "exit"]
+Latitude = Annotated[float, Field(ge=-90, le=90)]
+Longitude = Annotated[float, Field(ge=-180, le=180)]
+
+
+def _check_pair(lat: float | None, lng: float | None) -> None:
+    """Yarim nuqta (faqat kenglik) xaritada hech narsani bildirmaydi."""
+    if (lat is None) != (lng is None):
+        raise ValueError("latitude va longitude ikkalasi ham bo'lishi yoki bo'lmasligi kerak")
 
 
 class QuarryCreate(BaseModel):
@@ -22,6 +30,13 @@ class QuarryCreate(BaseModel):
     # Standart True — eski mijozlar va testlar shu bilan ishlaydi; adminka
     # formasi qiymatni doim aniq yuboradi.
     has_scale: bool = True
+    latitude: Latitude | None = None
+    longitude: Longitude | None = None
+
+    @model_validator(mode="after")
+    def _pair(self) -> "QuarryCreate":
+        _check_pair(self.latitude, self.longitude)
+        return self
 
 
 class QuarryUpdate(BaseModel):
@@ -29,6 +44,17 @@ class QuarryUpdate(BaseModel):
     status: QuarryStatus | None = None
     organization_id: UUID | None = None
     has_scale: bool | None = None
+    # Ikkalasi birga keladi; ikkalasi `null` — joylashuvni o'chirish.
+    latitude: Latitude | None = None
+    longitude: Longitude | None = None
+
+    @model_validator(mode="after")
+    def _pair(self) -> "QuarryUpdate":
+        sent = {"latitude", "longitude"} & self.model_fields_set
+        if len(sent) == 1:
+            raise ValueError("latitude va longitude birga yuborilishi kerak")
+        _check_pair(self.latitude, self.longitude)
+        return self
 
 
 class QuarryOut(BaseModel):
@@ -41,6 +67,8 @@ class QuarryOut(BaseModel):
     code: str
     status: str
     has_scale: bool = True
+    latitude: float | None = None
+    longitude: float | None = None
 
 
 class PostCreate(BaseModel):

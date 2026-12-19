@@ -151,7 +151,9 @@ export function ModalForm({
   const { t } = useTranslation();
   return (
     <Dialog open onOpenChange={(v) => !v && onClose()}>
-      <DialogContent>
+      {/* Uzun forma (karyer: tarozi tanlovi + xarita) past ekranda tugmalarni
+          ekrandan chiqarib yubormasin — oyna o'zi aylanadi. */}
+      <DialogContent className="max-h-[92dvh] overflow-y-auto">
         <DialogHeader className="gap-1">
           <Eyebrow className="text-slate-400">{eyebrow ?? t('nav_section')}</Eyebrow>
           <DialogTitle className="text-lg font-semibold tracking-[-0.01em]">{title}</DialogTitle>

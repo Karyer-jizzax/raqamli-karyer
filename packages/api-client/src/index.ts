@@ -112,6 +112,8 @@ export {
   type Material,
   type District,
   type Quarry,
+  type QuarryCreateInput,
+  type QuarryUpdateInput,
   type EventRecord,
   type EventInput,
   type AuthUserDto,

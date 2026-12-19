@@ -28,6 +28,7 @@ import { Button } from '../components';
 import { cn } from '../lib/utils';
 import { type Period, PeriodPicker, periodRange } from '../period';
 import { localizedName } from '../primitives';
+import { latLngOf, LocationCard, LocationLink } from '../location';
 import { ScaleBadge } from '../scale';
 import { PageHeader, Tabs, UpdatedStamp } from '../shell';
 import { Chip, TONE_DOT } from '../status';
@@ -142,6 +143,7 @@ export function QuarryOverview({
   // Noma'lum (ro'yxat hali kelmagan) bo'lsa — tarozili deb: ko'rsatkichlar
   // yuklanib turib keyin g'oyib bo'lgani, chiqib qolganidan yaxshiroq.
   const hasScale = agent?.has_scale ?? quarry?.has_scale ?? true;
+  const point = latLngOf(quarry);
 
   return (
     <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-4 p-4 lg:p-6">
@@ -206,10 +208,21 @@ export function QuarryOverview({
             value={quarry ? <ScaleBadge hasScale={hasScale} /> : '—'}
           />
           <InfoRow label={t('q_district')} value={district ? localizedName(district) : '—'} />
-          <InfoRow label={t('dash_region')} value={region ? localizedName(region) : '—'} last />
+          <InfoRow label={t('dash_region')} value={region ? localizedName(region) : '—'} />
+          <InfoRow
+            label={t('loc_field')}
+            value={quarry ? <LocationLink point={point} /> : '—'}
+            last
+          />
           <div className="mt-2.5">
             <StatBox label={t('dash_cameras_active')} value={fn(stat?.cameras_active)} />
           </div>
+          {/* Karyer qayerda — xarita bosilsa to'liq xaritada ochiladi. */}
+          {quarry && (
+            <div className="mt-3">
+              <LocationCard point={point} />
+            </div>
+          )}
         </section>
 
         <section className="rounded-2xl border bg-card p-5 shadow-card">

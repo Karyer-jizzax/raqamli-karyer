@@ -71,6 +71,18 @@ export { RegionMap } from './map';
 export { ProtocolDocument, ProtocolViewer } from './protocol';
 export { PublicWaybill, WaybillSheet, WaybillViewer } from './waybill';
 export { ScaleBadge, ScaleChoice } from './scale';
+export {
+  formatLatLng,
+  googleMapsUrl,
+  type LatLng,
+  latLngOf,
+  LocationCard,
+  LocationField,
+  LocationLink,
+  LocationPreview,
+  parseLocation,
+  yandexMapsUrl,
+} from './location';
 export { exportM1ToExcel, type ExportM1Options } from './export-events';
 
 // Data screens shared by web-department and web-quarry

@@ -5,6 +5,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from geoalchemy2 import WKTElement
 from sqlalchemy import delete, insert, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -143,11 +144,24 @@ async def list_quarries(user: CurrentUser, db: DbDep) -> list[Quarry]:
     return list(result.scalars().all())
 
 
+def _sync_location(quarry: Quarry) -> None:
+    """PostGIS nuqtasini kenglik/uzunlik bilan bir xil holatga keltirish.
+
+    Sayt faqat ikki sonni o'qiydi; geometriya xaritadagi masofa/hudud
+    so'rovlari uchun saqlanadi va hech qachon ulardan ajralib qolmasligi kerak.
+    WKT tartibi — uzunlik, keyin kenglik."""
+    if quarry.latitude is None or quarry.longitude is None:
+        quarry.location = None
+    else:
+        quarry.location = WKTElement(f"POINT({quarry.longitude} {quarry.latitude})", srid=4326)
+
+
 @router.post("/quarries", response_model=QuarryOut, status_code=status.HTTP_201_CREATED)
 async def create_quarry(
     body: QuarryCreate, db: DbDep, user: Annotated[object, Depends(get_current_user)], _a: AdminDep
 ) -> Quarry:
     quarry = Quarry(**body.model_dump(), created_by=user.id)  # type: ignore[attr-defined]
+    _sync_location(quarry)
     db.add(quarry)
     try:
         await db.commit()
@@ -190,6 +204,8 @@ async def update_quarry(
             )
     for field, value in updates.items():
         setattr(quarry, field, value)
+    if "latitude" in updates:
+        _sync_location(quarry)
     await db.commit()
     await db.refresh(quarry)
     return quarry

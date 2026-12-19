@@ -10,6 +10,7 @@ import {
   revokeAgentToken,
   updateAgentConfig,
   type AgentConfig,
+  type QuarryUpdateInput,
   createCamera,
   createDistrict,
   createEvent,
@@ -175,7 +176,7 @@ export function useUpdateQuarry() {
       body,
     }: {
       id: string;
-      body: { name?: string; status?: 'active' | 'suspended'; has_scale?: boolean };
+      body: QuarryUpdateInput;
     }) => updateQuarry(id, body),
     onSuccess: (_q, { id }) => {
       qc.invalidateQueries({ queryKey: ['quarries'] });

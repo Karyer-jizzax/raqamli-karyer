@@ -3,7 +3,7 @@
 import uuid
 
 from geoalchemy2 import Geometry
-from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, Table, Uuid
+from sqlalchemy import Boolean, Column, Float, ForeignKey, Integer, String, Table, Uuid
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -61,6 +61,11 @@ class Quarry(Base, UUIDMixin, TimestampMixin):
     # Local-server ingest key (X-API-Key on /api/weigh). Generated on first
     # provision-token issue; NULL until the quarry is provisioned.
     api_key: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
+    # Karyer joylashuvi (WGS84). Sayt shu ikki sondan ishlaydi — geometriyani
+    # o'qish shapely/WKB talab qilardi. `location` ular bilan birga yoziladi
+    # (`api.v1.quarries._sync_location`), PostGIS so'rovlari uchun tayyor tursin.
+    latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     location: Mapped[object | None] = mapped_column(
         Geometry("POINT", srid=4326), nullable=True
     )

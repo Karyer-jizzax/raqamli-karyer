@@ -186,6 +186,9 @@ export interface Quarry {
   /** Karyerda tarozi bormi (adminkada belgilanadi). `false` bo'lsa vazn, netto,
    * hajm va tarozi holati hech qayerda ko'rsatilmaydi. */
   has_scale: boolean;
+  /** Karyer joylashuvi (WGS84). Ikkalasi birga keladi yoki ikkalasi `null`. */
+  latitude: number | null;
+  longitude: number | null;
 }
 
 export interface Material {
@@ -1012,17 +1015,27 @@ export async function fetchLiveSnapshot(path: string): Promise<LiveSnapshot> {
 }
 
 export const getQuarries = () => api.get<Quarry[]>('/quarries');
-export const createQuarry = (body: {
+export interface QuarryCreateInput {
   district_id: string;
   name: string;
   code: string;
   has_scale?: boolean;
-}) =>
-  api.post<Quarry>('/quarries', body);
-export const updateQuarry = (
-  id: string,
-  body: { name?: string; status?: 'active' | 'suspended'; has_scale?: boolean },
-) => api.patch<Quarry>(`/quarries/${id}`, body);
+  latitude?: number | null;
+  longitude?: number | null;
+}
+
+/** `latitude`/`longitude` birga yuboriladi; ikkalasi `null` — joylashuvni o'chirish. */
+export interface QuarryUpdateInput {
+  name?: string;
+  status?: 'active' | 'suspended';
+  has_scale?: boolean;
+  latitude?: number | null;
+  longitude?: number | null;
+}
+
+export const createQuarry = (body: QuarryCreateInput) => api.post<Quarry>('/quarries', body);
+export const updateQuarry = (id: string, body: QuarryUpdateInput) =>
+  api.patch<Quarry>(`/quarries/${id}`, body);
 export const deleteQuarry = (id: string) => api.del(`/quarries/${id}`);
 
 // ── users (superadmin) ───────────────────────────────────────────────────────
