@@ -211,7 +211,7 @@ export function QuarryOverview({
           <InfoRow label={t('dash_region')} value={region ? localizedName(region) : '—'} />
           <InfoRow
             label={t('loc_field')}
-            value={quarry ? <LocationLink point={point} /> : '—'}
+            value={quarry ? <LocationLink point={point} title={quarry.name} /> : '—'}
             last
           />
           <div className="mt-2.5">
@@ -220,7 +220,7 @@ export function QuarryOverview({
           {/* Karyer qayerda — xarita bosilsa to'liq xaritada ochiladi. */}
           {quarry && (
             <div className="mt-3">
-              <LocationCard point={point} />
+              <LocationCard point={point} title={quarry.name} />
             </div>
           )}
         </section>

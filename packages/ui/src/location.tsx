@@ -13,11 +13,13 @@ import {
   ExternalLinkIcon,
   MapPinIcon,
   MapPinOffIcon,
+  Maximize2Icon,
   XIcon,
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
 import { cn } from './lib/utils';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
 import { Input } from './ui/input';
 
 export interface LatLng {
@@ -163,32 +165,95 @@ export function latLngOf(q: { latitude: number | null; longitude: number | null 
 
 // ── pieces ──────────────────────────────────────────────────────────────────
 
-function MapLink({ href, children }: { href: string; children: ReactNode }) {
+/** Tashqi xaritaga o'tish tugmasi — rangli nuqta qaysi xizmat ekanini bildiradi. */
+function MapButton({ href, dot, children }: { href: string; dot: string; children: ReactNode }) {
   return (
     <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex h-8 items-center gap-1.5 rounded-lg border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-primary/[0.04] hover:text-primary"
+      className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border bg-card px-4 text-sm font-semibold text-foreground shadow-xs transition-colors outline-none hover:border-primary/40 hover:bg-primary/[0.04] focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
+      <span className={cn('size-2.5 rounded-full', dot)} aria-hidden />
       {children}
-      <ExternalLinkIcon className="size-3 opacity-60" aria-hidden />
+      <ExternalLinkIcon className="size-3.5 opacity-50" aria-hidden />
     </a>
   );
 }
 
-/** Xarita ko'rinishi. Iframe sichqonchani "yutmasin" deb ustida havola turadi:
- * bosilganda xarita to'liq ekranda (Google Maps) ochiladi. */
+/**
+ * Katta, interaktiv xarita (OpenStreetMap — bepul, kalitsiz) va tashqi
+ * xaritaga o'tish uchun ikki tugma. Karyer sahifasida joylashuv qayerdan
+ * bosilsa ham shu oyna ochiladi.
+ */
+export function LocationDialog({
+  point,
+  title,
+  open,
+  onOpenChange,
+}: {
+  point: LatLng;
+  title?: string;
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent aria-describedby={undefined} className="gap-0 overflow-hidden p-0 sm:max-w-3xl">
+        <DialogHeader className="gap-1 border-b px-5 py-4 pr-12">
+          <DialogTitle className="flex items-center gap-2 text-base font-semibold">
+            <MapPinIcon className="size-4.5 text-primary" strokeWidth={2} aria-hidden />
+            {title ? `${title} — ${t('loc_field').toLowerCase()}` : t('loc_field')}
+          </DialogTitle>
+          <CopyCoords point={point} />
+        </DialogHeader>
+        {/* Bu yerda iframe jonli: surish va kattalashtirish ishlaydi. */}
+        <iframe
+          title={title ?? t('loc_field')}
+          src={osmEmbedUrl(point, 0.02)}
+          referrerPolicy="no-referrer"
+          className="block h-[min(60dvh,520px)] w-full border-0 bg-surface-subtle"
+        />
+        <div className="flex flex-col gap-2 border-t px-5 py-4 sm:flex-row">
+          <MapButton href={yandexMapsUrl(point)} dot="bg-[#fc3f1d]">
+            {t('loc_open_yandex')}
+          </MapButton>
+          <MapButton href={googleMapsUrl(point)} dot="bg-[#1a73e8]">
+            {t('loc_open_google')}
+          </MapButton>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Kichik xarita ko'rinishi. Iframe sichqonchani "yutmasin" deb ustida
+ * tugma/havola turadi: `onOpen` berilsa — katta oyna, aks holda Google Maps. */
 export function LocationPreview({
   point,
   className,
   title,
+  onOpen,
 }: {
   point: LatLng;
   className?: string;
   title?: string;
+  onOpen?: () => void;
 }) {
   const { t } = useTranslation();
+  const overlay =
+    'group absolute inset-0 flex cursor-pointer items-end justify-end p-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50';
+  const badge = (
+    <span className="inline-flex items-center gap-1 rounded-md bg-card/95 px-2 py-1 text-2xs font-semibold text-primary shadow-sm transition-transform group-hover:-translate-y-0.5">
+      {onOpen ? (
+        <Maximize2Icon className="size-3" aria-hidden />
+      ) : (
+        <ExternalLinkIcon className="size-3" aria-hidden />
+      )}
+      {t('loc_open')}
+    </span>
+  );
   return (
     <div className={cn('relative overflow-hidden rounded-xl border bg-surface-subtle', className)}>
       <iframe
@@ -198,18 +263,21 @@ export function LocationPreview({
         referrerPolicy="no-referrer"
         className="pointer-events-none size-full border-0"
       />
-      <a
-        href={googleMapsUrl(point)}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={t('loc_open')}
-        className="group absolute inset-0 flex items-end justify-end p-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-      >
-        <span className="inline-flex items-center gap-1 rounded-md bg-card/95 px-2 py-1 text-2xs font-semibold text-primary shadow-sm transition-transform group-hover:-translate-y-0.5">
-          <ExternalLinkIcon className="size-3" aria-hidden />
-          {t('loc_open')}
-        </span>
-      </a>
+      {onOpen ? (
+        <button type="button" onClick={onOpen} aria-label={t('loc_open')} className={overlay}>
+          {badge}
+        </button>
+      ) : (
+        <a
+          href={googleMapsUrl(point)}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={t('loc_open')}
+          className={overlay}
+        >
+          {badge}
+        </a>
+      )}
     </div>
   );
 }
@@ -244,9 +312,11 @@ function CopyCoords({ point }: { point: LatLng }) {
   );
 }
 
-/** Karyer sahifasidagi joylashuv bloki: xarita, koordinata va ochish tugmalari. */
-export function LocationCard({ point }: { point: LatLng | null }) {
+/** Karyer sahifasidagi joylashuv bloki: kichik xarita (bosilsa — katta oyna)
+ * va koordinata. */
+export function LocationCard({ point, title }: { point: LatLng | null; title?: string }) {
   const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
   if (!point) {
     return (
       <div className="flex items-center gap-2 rounded-xl border border-dashed px-3 py-3 text-data text-muted-foreground">
@@ -257,34 +327,39 @@ export function LocationCard({ point }: { point: LatLng | null }) {
   }
   return (
     <div className="grid gap-2">
-      <LocationPreview point={point} className="h-[180px]" />
-      <div className="flex flex-wrap items-center gap-1.5">
-        <MapLink href={googleMapsUrl(point)}>Google Maps</MapLink>
-        <MapLink href={yandexMapsUrl(point)}>{t('loc_yandex')}</MapLink>
-      </div>
+      <LocationPreview
+        point={point}
+        title={title}
+        onOpen={() => setOpen(true)}
+        className="h-[180px]"
+      />
       <CopyCoords point={point} />
+      <LocationDialog point={point} title={title} open={open} onOpenChange={setOpen} />
     </div>
   );
 }
 
-/** Ma'lumot qatoridagi qisqa havola: koordinata, bosilsa xaritada ochiladi. */
-export function LocationLink({ point }: { point: LatLng | null }) {
+/** Ma'lumot qatoridagi qisqa havola: koordinata, bosilsa xarita oynasi ochiladi. */
+export function LocationLink({ point, title }: { point: LatLng | null; title?: string }) {
   const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
   if (!point) return <span className="font-normal text-muted-foreground">{t('loc_unset')}</span>;
   return (
-    <a
-      href={googleMapsUrl(point)}
-      target="_blank"
-      rel="noopener noreferrer"
-      title={t('loc_open')}
-      className="inline-flex items-center gap-1 text-primary underline-offset-2 hover:underline"
-    >
-      <MapPinIcon className="size-3.5" strokeWidth={2} aria-hidden />
-      {/* 5 xona (~1 m) — qator ichida o'qiladigan uzunlik. */}
-      <span className="tabular-nums">
-        {point.lat.toFixed(5)}, {point.lng.toFixed(5)}
-      </span>
-    </a>
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        title={t('loc_open')}
+        className="inline-flex cursor-pointer items-center gap-1 rounded text-primary underline-offset-2 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      >
+        <MapPinIcon className="size-3.5" strokeWidth={2} aria-hidden />
+        {/* 5 xona (~1 m) — qator ichida o'qiladigan uzunlik. */}
+        <span className="tabular-nums">
+          {point.lat.toFixed(5)}, {point.lng.toFixed(5)}
+        </span>
+      </button>
+      <LocationDialog point={point} title={title} open={open} onOpenChange={setOpen} />
+    </>
   );
 }
 

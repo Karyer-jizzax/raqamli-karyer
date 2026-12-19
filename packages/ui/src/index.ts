@@ -77,6 +77,7 @@ export {
   type LatLng,
   latLngOf,
   LocationCard,
+  LocationDialog,
   LocationField,
   LocationLink,
   LocationPreview,

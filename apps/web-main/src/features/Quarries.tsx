@@ -31,7 +31,7 @@ import {
   type LatLng,
   latLngOf,
   LocationField,
-  googleMapsUrl,
+  LocationDialog,
   PasswordInput,
   ScaleBadge,
   ScaleChoice,
@@ -502,6 +502,8 @@ function QuarryTable({
   const [managingPosts, setManagingPosts] = useState<Quarry | null>(null);
   const [provisioning, setProvisioning] = useState<Quarry | null>(null);
   const [agentFor, setAgentFor] = useState<Quarry | null>(null);
+  const [mapFor, setMapFor] = useState<Quarry | null>(null);
+  const mapPoint = latLngOf(mapFor ?? undefined);
 
   if (isLoading)
     return <p className="px-[18px] py-4 text-sm text-muted-foreground">{t('loading')}</p>;
@@ -548,18 +550,17 @@ function QuarryTable({
                 <TableCell className="px-[18px] py-[13px] text-sm font-medium">
                   <span className="inline-flex items-center gap-1.5">
                     {it.name}
-                    {/* Joylashuvi kiritilgan karyer — bir bosishda xaritada. */}
+                    {/* Joylashuvi kiritilgan karyer — bir bosishda xarita oynasi. */}
                     {point && (
-                      <a
-                        href={googleMapsUrl(point)}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                      <button
+                        type="button"
+                        onClick={() => setMapFor(it)}
                         title={t('loc_open')}
                         aria-label={t('loc_open')}
-                        className="grid size-6 place-items-center rounded-md text-primary hover:bg-primary/10"
+                        className="grid size-6 cursor-pointer place-items-center rounded-md text-primary hover:bg-primary/10"
                       >
                         <MapPinIcon className="size-3.5" strokeWidth={2} />
-                      </a>
+                      </button>
                     )}
                   </span>
                 </TableCell>
@@ -694,6 +695,14 @@ function QuarryTable({
         <ProvisionTokenModal quarry={provisioning} onClose={() => setProvisioning(null)} />
       )}
       {agentFor && <QuarryAgentModal quarry={agentFor} onClose={() => setAgentFor(null)} />}
+      {mapFor && mapPoint && (
+        <LocationDialog
+          point={mapPoint}
+          title={mapFor.name}
+          open
+          onOpenChange={(v) => !v && setMapFor(null)}
+        />
+      )}
     </div>
   );
 }
