@@ -112,6 +112,11 @@ async def _ensure_single_scale_post(
     hisoblanadi. Qolgan rollar (kon, drabilka) takrorlanishi mumkin."""
     if role != "tarozi":
         return
+    if not (await _get_quarry(db, quarry_id)).has_scale:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Bu karyerda tarozi yo'q — avval karyer sozlamasida «Tarozi bor»ni belgilang",
+        )
     stmt = select(Post.id).where(Post.quarry_id == quarry_id, Post.role == "tarozi").limit(1)
     if exclude_id is not None:
         stmt = stmt.where(Post.id != exclude_id)
@@ -165,7 +170,25 @@ async def update_quarry(
     quarry_id: UUID, body: QuarryUpdate, db: DbDep, _a: AdminDep
 ) -> Quarry:
     quarry = await _get_quarry(db, quarry_id)
-    for field, value in body.model_dump(exclude_unset=True).items():
+    updates = body.model_dump(exclude_unset=True)
+    if updates.get("has_scale") is None:
+        updates.pop("has_scale", None)
+    elif updates["has_scale"] is False and quarry.has_scale:
+        # Tarozi posti qolsa qatnov zanjiri tarozini kutaverib, qatnovlar
+        # hech qachon yopilmaydi — avval post rolini almashtirish kerak.
+        scale_post = (
+            await db.execute(
+                select(Post.name)
+                .where(Post.quarry_id == quarry.id, Post.role == "tarozi")
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+        if scale_post is not None:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                f"«{scale_post}» posti tarozi rolida — avval uning rolini o'zgartiring",
+            )
+    for field, value in updates.items():
         setattr(quarry, field, value)
     await db.commit()
     await db.refresh(quarry)

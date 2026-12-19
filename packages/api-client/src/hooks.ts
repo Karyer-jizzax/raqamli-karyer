@@ -175,9 +175,13 @@ export function useUpdateQuarry() {
       body,
     }: {
       id: string;
-      body: { name?: string; status?: 'active' | 'suspended' };
+      body: { name?: string; status?: 'active' | 'suspended'; has_scale?: boolean };
     }) => updateQuarry(id, body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['quarries'] }),
+    onSuccess: (_q, { id }) => {
+      qc.invalidateQueries({ queryKey: ['quarries'] });
+      // Agent kartasi `has_scale`ni o'zi ham olib keladi — eskisi qolmasin.
+      qc.invalidateQueries({ queryKey: ['quarry-agent', id] });
+    },
   });
 }
 

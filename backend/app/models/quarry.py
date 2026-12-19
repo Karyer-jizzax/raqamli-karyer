@@ -53,6 +53,11 @@ class Quarry(Base, UUIDMixin, TimestampMixin):
     name: Mapped[str] = mapped_column(String(255))
     code: Mapped[str] = mapped_column(String(32), unique=True, index=True)
     status: Mapped[str] = mapped_column(String(16), default="active")
+    # Karyerda tarozi bormi. Aksariyatida yo'q — u yerda agent faqat kamera,
+    # jonli video va onlayn/oflayn holat uchun ishlaydi. False bo'lsa saytlar
+    # vazn/netto/tarozi holatini ko'rsatmaydi va `tarozi` rolli post qo'shib
+    # bo'lmaydi (zanjir tarozini kutaverib, qatnovni hech qachon yopmasdi).
+    has_scale: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     # Local-server ingest key (X-API-Key on /api/weigh). Generated on first
     # provision-token issue; NULL until the quarry is provisioned.
     api_key: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)

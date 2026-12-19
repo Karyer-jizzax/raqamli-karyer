@@ -263,3 +263,27 @@ async def test_unweighed_post_is_not_flagged_for_inspection(
     rows = {r["id"]: r for r in await _m1_rows(client, token, str(quarry["id"]))}
     assert rows[no_scale["id"]]["status"] == "confirm"
     assert rows[missing_weight["id"]]["status"] == "inspect"
+
+
+@pytest.mark.asyncio
+async def test_has_scale_flag_guards_scale_post(client: httpx.AsyncClient, seeded: None) -> None:
+    """"Tarozi yo'q" karyerga tarozi posti qo'shilmaydi, tarozi posti bor
+    karyerni esa "yo'q"ga o'tkazib bo'lmaydi — zanjir tarozini kutaverib,
+    qatnovlar hech qachon yopilmasdi."""
+    admin = auth_header(await login(client, "admin", "admin123"))
+    quarry = await _make_quarry(client, admin)
+    qid = str(quarry["id"])
+    assert quarry["has_scale"] is True  # standart — eski mijozlar buzilmasin
+
+    post = (await _make_post(client, admin, qid, role="tarozi")).json()
+    blocked = await client.patch(f"/api/v1/quarries/{qid}", json={"has_scale": False}, headers=admin)
+    assert blocked.status_code == 409, blocked.text
+
+    await client.patch(f"/api/v1/posts/{post['id']}", json={"role": "drabilka"}, headers=admin)
+    ok = await client.patch(f"/api/v1/quarries/{qid}", json={"has_scale": False}, headers=admin)
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["has_scale"] is False
+
+    assert (await _make_post(client, admin, qid, role="tarozi")).status_code == 409
+    agent = (await client.get(f"/api/v1/quarries/{qid}/agent", headers=admin)).json()
+    assert agent["has_scale"] is False

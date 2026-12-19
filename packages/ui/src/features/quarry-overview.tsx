@@ -28,6 +28,7 @@ import { Button } from '../components';
 import { cn } from '../lib/utils';
 import { type Period, PeriodPicker, periodRange } from '../period';
 import { localizedName } from '../primitives';
+import { ScaleBadge } from '../scale';
 import { PageHeader, Tabs, UpdatedStamp } from '../shell';
 import { Chip, TONE_DOT } from '../status';
 import { AgentStatusStrip } from './live-view';
@@ -138,6 +139,9 @@ export function QuarryOverview({
   const updatedAt = stat?.last_event_at ? formatDateTime(stat.last_event_at) : '—';
   const quarryName = quarry?.name ?? (quarryId ? t('loading') : '—');
   const suspended = quarry?.status === 'suspended';
+  // Noma'lum (ro'yxat hali kelmagan) bo'lsa — tarozili deb: ko'rsatkichlar
+  // yuklanib turib keyin g'oyib bo'lgani, chiqib qolganidan yaxshiroq.
+  const hasScale = agent?.has_scale ?? quarry?.has_scale ?? true;
 
   return (
     <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-4 p-4 lg:p-6">
@@ -160,16 +164,18 @@ export function QuarryOverview({
       />
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3">
-        <StatTile
-          icon={BarChart3Icon}
-          label={t('dash_ore_volume')}
-          value={fn(stat?.volume)}
-          unit="m³"
-        />
+        {/* Hajm tarozidan keladi — tarozisiz karyerda u doim 0 va faqat
+            chalg'itadi. U yerda o'rniga sanalgan qatnovlar turadi. */}
+        {hasScale && (
+          <StatTile
+            icon={BarChart3Icon}
+            label={t('dash_ore_volume')}
+            value={fn(stat?.volume)}
+            unit="m³"
+          />
+        )}
         <StatTile icon={TruckIcon} label={t('dash_trucks_total')} value={fn(stat?.trucks)} />
-        {/* Tarozisi yo'q karyerda hajm har doim 0 — qatnov sanaladi, shuning
-            uchun bu kafel faqat shunday qatnov bo'lganda chiqadi. */}
-        {(stat?.trips_counted ?? 0) > 0 && (
+        {(!hasScale || (stat?.trips_counted ?? 0) > 0) && (
           <StatTile
             icon={TruckIcon}
             label={t('dash_trips_counted')}
@@ -194,6 +200,10 @@ export function QuarryOverview({
                 {quarry ? t(suspended ? 'q_st_suspended' : 'q_st_active') : '—'}
               </Chip>
             }
+          />
+          <InfoRow
+            label={t('scale_field')}
+            value={quarry ? <ScaleBadge hasScale={hasScale} /> : '—'}
           />
           <InfoRow label={t('q_district')} value={district ? localizedName(district) : '—'} />
           <InfoRow label={t('dash_region')} value={region ? localizedName(region) : '—'} last />

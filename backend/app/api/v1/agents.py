@@ -148,9 +148,12 @@ async def _status_out(
         for cam, name, post in cameras
     ]
     if agent is None:
-        return AgentStatusOut(quarry_id=str(quarry.id), live_mode="off", streams=streams)
+        return AgentStatusOut(
+            quarry_id=str(quarry.id), has_scale=quarry.has_scale, live_mode="off", streams=streams
+        )
     return AgentStatusOut(
         quarry_id=str(quarry.id),
+        has_scale=quarry.has_scale,
         token=agent.token if with_token else None,
         token_issued_at=agent.token_issued_at,
         revoked_at=agent.revoked_at,

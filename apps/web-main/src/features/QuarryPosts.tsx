@@ -57,15 +57,22 @@ const CAMERA_KIND_LABEL: Record<CameraKind, string> = {
 const NO_ROLE = '__none__';
 const NO_DIRECTION = '__auto__';
 
-/** Post role picker — the checkpoint's place in the trip chain. */
+/** Post role picker — the checkpoint's place in the trip chain.
+ *
+ * Tarozisiz karyerda `tarozi` roli taklif qilinmaydi (server ham rad etadi):
+ * zanjir tarozini kutaverib, qatnovlar hech qachon yopilmasdi. Eski post shu
+ * rolda qolgan bo'lsa, u ko'rinib turadi — admin uni almashtira olsin. */
 function RoleSelect({
   value,
   onChange,
+  hasScale,
 }: {
   value: PostRole | null;
   onChange: (v: PostRole | null) => void;
+  hasScale: boolean;
 }) {
   const { t } = useTranslation();
+  const roles = POST_ROLES.filter((r) => hasScale || r !== 'tarozi' || value === 'tarozi');
   return (
     <Select
       value={value ?? NO_ROLE}
@@ -76,7 +83,7 @@ function RoleSelect({
       </SelectTrigger>
       <SelectContent>
         <SelectItem value={NO_ROLE}>{t('post_role_none')}</SelectItem>
-        {POST_ROLES.map((r) => (
+        {roles.map((r) => (
           <SelectItem key={r} value={r}>
             {t(`role_${r}`)}
           </SelectItem>
@@ -166,7 +173,15 @@ function ConfirmDeleteCameraModal({
 }
 
 // ── inline add forms ─────────────────────────────────────────────────────────
-function AddPostForm({ quarryId, onDone }: { quarryId: string; onDone: () => void }) {
+function AddPostForm({
+  quarryId,
+  hasScale,
+  onDone,
+}: {
+  quarryId: string;
+  hasScale: boolean;
+  onDone: () => void;
+}) {
   const { t } = useTranslation();
   const create = useCreatePost();
   const [name, setName] = useState('');
@@ -199,7 +214,7 @@ function AddPostForm({ quarryId, onDone }: { quarryId: string; onDone: () => voi
         required
       />
       <div className="min-w-44">
-        <RoleSelect value={role} onChange={setRole} />
+        <RoleSelect value={role} onChange={setRole} hasScale={hasScale} />
       </div>
       <Button type="submit" size="sm" disabled={create.isPending || !name.trim()}>
         <PlusIcon />
@@ -438,7 +453,15 @@ function CameraRow({ camera, postId }: { camera: Camera; postId: string }) {
 }
 
 // ── post card: header + its cameras ──────────────────────────────────────────
-function PostCard({ post, quarryId }: { post: Post; quarryId: string }) {
+function PostCard({
+  post,
+  quarryId,
+  hasScale,
+}: {
+  post: Post;
+  quarryId: string;
+  hasScale: boolean;
+}) {
   const { t } = useTranslation();
   const { data: cameras, isLoading } = usePostCameras(post.id);
   const update = useUpdatePost();
@@ -497,7 +520,7 @@ function PostCard({ post, quarryId }: { post: Post; quarryId: string }) {
             {/* Rol — nuqtaning qatnov zanjiridagi o'rni; majburiy yo'nalish va
                 takror oynasi shu nuqtaga tegishli sozlamalar. */}
             <div className="grid gap-2 sm:grid-cols-3">
-              <RoleSelect value={role} onChange={setRole} />
+              <RoleSelect value={role} onChange={setRole} hasScale={hasScale} />
               <Select
                 value={direction ?? NO_DIRECTION}
                 onValueChange={(v) => setDirection(v === NO_DIRECTION ? null : (v as PostDirection))}
@@ -612,11 +635,17 @@ export function QuarryPostsModal({ quarry, onClose }: { quarry: Quarry; onClose:
           ) : !posts?.length ? (
             <p className="text-sm text-muted-foreground">{t('post_empty')}</p>
           ) : (
-            posts.map((p) => <PostCard key={p.id} post={p} quarryId={quarry.id} />)
+            posts.map((p) => (
+              <PostCard key={p.id} post={p} quarryId={quarry.id} hasScale={quarry.has_scale} />
+            ))
           )}
 
           {addingPost ? (
-            <AddPostForm quarryId={quarry.id} onDone={() => setAddingPost(false)} />
+            <AddPostForm
+              quarryId={quarry.id}
+              hasScale={quarry.has_scale}
+              onDone={() => setAddingPost(false)}
+            />
           ) : (
             <Button
               type="button"

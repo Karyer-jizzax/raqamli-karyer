@@ -27,6 +27,7 @@ import {
   DialogTitle,
   Input,
   Label,
+  ScaleBadge,
   Select,
   SelectContent,
   SelectItem,
@@ -35,7 +36,7 @@ import {
   UiButton as Button,
   cn,
 } from '@karier/ui';
-import { KeyRoundIcon, RefreshCwIcon, ShieldOffIcon } from 'lucide-react';
+import { InfoIcon, KeyRoundIcon, RefreshCwIcon, ShieldOffIcon } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 
 import { Eyebrow } from '../shared';
@@ -54,9 +55,13 @@ function timeAgo(iso: string | null, t: (k: string, p?: Record<string, unknown>)
 // ── holat ───────────────────────────────────────────────────────────────────
 function StatusBlock({ status }: { status: AgentStatus }) {
   const { t } = useTranslation();
+  // Tarozisiz karyerda `scale_ok` doim false — "Javob bermayapti" deb
+  // yozish yolg'on signal bo'lardi, shuning uchun qator umuman chiqmaydi.
   const rows: [string, string][] = [
     [t('agent_last_seen'), timeAgo(status.last_seen_at, t)],
-    [t('agent_scale'), t(status.scale_ok ? 'agent_ok' : 'agent_fail')],
+    ...(status.has_scale
+      ? ([[t('agent_scale'), t(status.scale_ok ? 'agent_ok' : 'agent_fail')]] as [string, string][])
+      : []),
     [
       t('agent_cameras'),
       status.cameras.length
@@ -210,7 +215,28 @@ function TokenBlock({ quarry, status }: { quarry: Quarry; status: AgentStatus | 
 }
 
 // ── sozlama ─────────────────────────────────────────────────────────────────
-function ConfigBlock({ quarryId, config }: { quarryId: string; config: AgentConfig }) {
+type NumField = [keyof AgentConfig, string, number, number];
+
+// Video va aloqa — har qanday karyerda; tarozi maydonlari — faqat tarozilida.
+const GENERAL_FIELDS: NumField[] = [
+  ['event_pre_seconds', 'agent_cfg_pre', 0, 60],
+  ['event_post_seconds', 'agent_cfg_post', 0, 60],
+  ['heartbeat_interval_sec', 'agent_cfg_heartbeat', 10, 3600],
+];
+const SCALE_FIELDS: NumField[] = [
+  ['min_event_weight_kg', 'agent_cfg_min_weight', 0, 100000],
+  ['stable_seconds', 'agent_cfg_stable', 1, 60],
+];
+
+function ConfigBlock({
+  quarryId,
+  config,
+  hasScale,
+}: {
+  quarryId: string;
+  config: AgentConfig;
+  hasScale: boolean;
+}) {
   const { t } = useTranslation();
   const update = useUpdateAgentConfig();
   const [draft, setDraft] = useState<AgentConfig>(config);
@@ -240,19 +266,28 @@ function ConfigBlock({ quarryId, config }: { quarryId: string; config: AgentConf
     }
   }
 
-  const fields: [keyof AgentConfig, string, number, number][] = [
-    ['event_pre_seconds', 'agent_cfg_pre', 0, 60],
-    ['event_post_seconds', 'agent_cfg_post', 0, 60],
-    ['min_event_weight_kg', 'agent_cfg_min_weight', 0, 100000],
-    ['stable_seconds', 'agent_cfg_stable', 1, 60],
-    ['heartbeat_interval_sec', 'agent_cfg_heartbeat', 10, 3600],
-  ];
+  const renderField = ([key, labelKey, min, max]: NumField) => (
+    <div key={key} className="grid gap-1.5">
+      <Label htmlFor={`cfg-${key}`}>{t(labelKey)}</Label>
+      <Input
+        id={`cfg-${key}`}
+        type="number"
+        min={min}
+        max={max}
+        value={String(draft[key] ?? '')}
+        onChange={num(key)}
+      />
+    </div>
+  );
 
   return (
     <form onSubmit={onSubmit} className="grid gap-2.5">
       <Eyebrow className="text-slate-400">{t('agent_cfg_title')}</Eyebrow>
       <p className="m-0 text-xs text-muted-foreground">{t('agent_cfg_hint')}</p>
 
+      <div className="text-2xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">
+        {t('agent_cfg_general_group')}
+      </div>
       <div className="grid gap-2.5 sm:grid-cols-2">
         <div className="grid gap-1.5">
           <Label>{t('agent_cfg_quality')}</Label>
@@ -273,20 +308,17 @@ function ConfigBlock({ quarryId, config }: { quarryId: string; config: AgentConf
           </Select>
         </div>
 
-        {fields.map(([key, labelKey, min, max]) => (
-          <div key={key} className="grid gap-1.5">
-            <Label htmlFor={`cfg-${key}`}>{t(labelKey)}</Label>
-            <Input
-              id={`cfg-${key}`}
-              type="number"
-              min={min}
-              max={max}
-              value={String(draft[key] ?? '')}
-              onChange={num(key)}
-            />
-          </div>
-        ))}
+        {GENERAL_FIELDS.map(renderField)}
       </div>
+
+      {hasScale && (
+        <>
+          <div className="mt-1 text-2xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">
+            {t('agent_cfg_scale_group')}
+          </div>
+          <div className="grid gap-2.5 sm:grid-cols-2">{SCALE_FIELDS.map(renderField)}</div>
+        </>
+      )}
 
       <label className="flex cursor-pointer items-center gap-2 text-sm">
         <input
@@ -312,14 +344,17 @@ function ConfigBlock({ quarryId, config }: { quarryId: string; config: AgentConf
 export function QuarryAgentModal({ quarry, onClose }: { quarry: Quarry; onClose: () => void }) {
   const { t } = useTranslation();
   const { data: status, isLoading } = useQuarryAgent(quarry.id);
+  // Server javobi ustun (boshqa tabda o'zgargan bo'lishi mumkin); u kelguncha ro'yxatdagi.
+  const hasScale = status?.has_scale ?? quarry.has_scale;
 
   return (
     <Dialog open onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader className="gap-1">
           <Eyebrow className="text-slate-400">{t('agent_section')}</Eyebrow>
-          <DialogTitle className="text-lg font-semibold">
+          <DialogTitle className="flex flex-wrap items-center gap-2 text-lg font-semibold">
             {t('agent_action', { name: quarry.name })}
+            <ScaleBadge hasScale={status?.has_scale ?? quarry.has_scale} />
           </DialogTitle>
         </DialogHeader>
 
@@ -328,9 +363,17 @@ export function QuarryAgentModal({ quarry, onClose }: { quarry: Quarry; onClose:
             <p className="text-sm text-muted-foreground">{t('loading')}</p>
           ) : (
             <>
+              {!hasScale && (
+                <p className="m-0 flex gap-2 rounded-xl border border-info/20 bg-info-tint px-3.5 py-2.5 text-xs leading-snug text-info">
+                  <InfoIcon className="mt-px size-4 shrink-0" aria-hidden />
+                  {t('agent_no_scale_note')}
+                </p>
+              )}
               {status?.token_issued_at && <StatusBlock status={status} />}
               <TokenBlock quarry={quarry} status={status} />
-              {status?.config && <ConfigBlock quarryId={quarry.id} config={status.config} />}
+              {status?.config && (
+                <ConfigBlock quarryId={quarry.id} config={status.config} hasScale={hasScale} />
+              )}
             </>
           )}
         </div>

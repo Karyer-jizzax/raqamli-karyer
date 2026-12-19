@@ -193,6 +193,15 @@ export function TripsTable({ quarryId }: { quarryId?: string } = {}) {
 
   const rows = useMemo(() => data ?? [], [data]);
 
+  // Hajm/netto ustunlari faqat tarozili karyerda ma'noli: tarozisizida ular
+  // doim "-" bo'lib, jadvalni bekorga kengaytirardi. Bitta karyer (o'z
+  // karyeri yoki filtrda tanlangani) — o'sha karyer bayrog'i; ko'p karyerli
+  // ko'rinish — qamrovda bittasida bo'lsa ham tarozi bo'lsa, ustunlar turadi.
+  const focusId = quarryId ?? f.quarry;
+  const showScale = focusId
+    ? (quarries?.find((q) => q.id === focusId)?.has_scale ?? true)
+    : (quarries?.some((q) => q.has_scale) ?? true);
+
   // Client-side filtering over the single fetch (mirrors the M-1 grid).
   const filtered = rows.filter((r) => {
     if (f.quarry && r.quarry_id !== f.quarry) return false;
@@ -241,8 +250,8 @@ export function TripsTable({ quarryId }: { quarryId?: string } = {}) {
     (r.stages ?? []).find((s) => s.node === node && s.direction === direction) ?? null;
 
   const activeCount = Object.keys(f).length;
-  // fixed columns (no, plate, kind, m³, t, status, yuk xati) + checkpoints
-  const cols = (showQuarry ? 8 : 7) + checkpoints.length;
+  // fixed columns (no, plate, kind, [m³, t], status, yuk xati) + checkpoints
+  const cols = (showQuarry ? 6 : 5) + (showScale ? 2 : 0) + checkpoints.length;
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -319,9 +328,11 @@ export function TripsTable({ quarryId }: { quarryId?: string } = {}) {
                         {t(NODE_LABEL[node])}
                       </th>
                     ))}
-                    <th colSpan={2} className={cn(GRID_TH, 'bg-col-ai')} scope="colgroup">
-                      {t('grp_ai')}
-                    </th>
+                    {showScale && (
+                      <th colSpan={2} className={cn(GRID_TH, 'bg-col-ai')} scope="colgroup">
+                        {t('grp_ai')}
+                      </th>
+                    )}
                     <th rowSpan={2} className={GRID_TH} scope="col">{t('th_status')}</th>
                     <th rowSpan={2} className={GRID_TH} scope="col">{t('wb_open')}</th>
                   </tr>
@@ -331,8 +342,12 @@ export function TripsTable({ quarryId }: { quarryId?: string } = {}) {
                         {t(c.direction === 'enter' ? 'dir_enter' : 'dir_exit')}
                       </th>
                     ))}
-                    <th className={cn(GRID_TH_SUB, 'bg-col-ai')} scope="col">{t('th_m3')}</th>
-                    <th className={cn(GRID_TH_SUB, 'bg-col-ai')} scope="col">{t('th_ton')}</th>
+                    {showScale && (
+                      <>
+                        <th className={cn(GRID_TH_SUB, 'bg-col-ai')} scope="col">{t('th_m3')}</th>
+                        <th className={cn(GRID_TH_SUB, 'bg-col-ai')} scope="col">{t('th_ton')}</th>
+                      </>
+                    )}
                   </tr>
                 </thead>
                 <tbody>
@@ -368,13 +383,17 @@ export function TripsTable({ quarryId }: { quarryId?: string } = {}) {
                               key={`${c.node}:${c.direction}`}
                               at={s?.occurred_at ?? null}
                               stage={s}
-                              weightKg={s?.weight_kg ?? null}
+                              weightKg={showScale ? (s?.weight_kg ?? null) : null}
                               onPreview={setPrev}
                             />
                           );
                         })}
-                        <td className={metric}>{cubes(r.volume_m3)}</td>
-                        <td className={metric}>{tons(r.netto_kg)}</td>
+                        {showScale && (
+                          <>
+                            <td className={metric}>{cubes(r.volume_m3)}</td>
+                            <td className={metric}>{tons(r.netto_kg)}</td>
+                          </>
+                        )}
                         <td className={GRID_CTR}>
                           <Chip tone={TRIP_STAGE_TONE[r.stage]}>{t(`stage_${r.stage}`)}</Chip>
                         </td>
@@ -408,8 +427,12 @@ export function TripsTable({ quarryId }: { quarryId?: string } = {}) {
                         >
                           {t(`trip_kind_${x.kind}`)} ({x.count})
                         </td>
-                        <td className={cn(GRID_NUM, top)}>{cubes(x.m3)}</td>
-                        <td className={cn(GRID_NUM, top)}>{tons(x.netto)}</td>
+                        {showScale && (
+                          <>
+                            <td className={cn(GRID_NUM, top)}>{cubes(x.m3)}</td>
+                            <td className={cn(GRID_NUM, top)}>{tons(x.netto)}</td>
+                          </>
+                        )}
                         <td className={cn(GRID_CELL, top)} colSpan={2} />
                       </tr>
                     );
@@ -427,9 +450,15 @@ export function TripsTable({ quarryId }: { quarryId?: string } = {}) {
                   <span key={x.kind}>
                     · {t(`trip_kind_${x.kind}`)}:{' '}
                     <b className="text-foreground tabular-nums">
-                      {cubes(x.m3)}
-                      <Unit>{t('vol_unit')}</Unit> / {tons(x.netto)}
-                      <Unit>t</Unit>
+                      {showScale ? (
+                        <>
+                          {cubes(x.m3)}
+                          <Unit>{t('vol_unit')}</Unit> / {tons(x.netto)}
+                          <Unit>t</Unit>
+                        </>
+                      ) : (
+                        x.count
+                      )}
                     </b>
                   </span>
                 ))}

@@ -205,6 +205,9 @@ class AgentStatusOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     quarry_id: str
+    # Karyerda tarozi bormi (adminkada belgilanadi). False bo'lsa `scale_ok`
+    # ma'nosiz — sahifalar tarozi holatini umuman ko'rsatmaydi.
+    has_scale: bool = True
     # Token faqat superadminga ko'rinadi — boshqa rollarda None.
     token: str | None = None
     token_issued_at: datetime | None = None

@@ -293,6 +293,9 @@ async def agent_config(db: DbDep, agent: AgentDep) -> dict[str, object]:
     cameras = [c.get("id") for c in (agent.cameras or []) if isinstance(c, dict) and c.get("id")]
     return {
         **agent.config_payload(),
+        # Adminkadagi "Tarozi bor/yo'q". Agent sozlamani `.get()` bilan
+        # o'qiydi: eski versiya bu kalitni e'tiborsiz qoldiradi.
+        "scale_enabled": quarry.has_scale if quarry is not None else True,
         "live_stream": {
             # Bitta kamerali agent shuni o'zgarishsiz ishlatadi.
             "push_url": publish_url(code, cameras[0] if cameras else "cam1"),

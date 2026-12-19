@@ -3,6 +3,7 @@ import {
   useDistrictCargo,
   useDistricts,
   useDynamics,
+  useQuarries,
   useRegions,
   useReport,
 } from '@karier/api-client';
@@ -159,7 +160,7 @@ function CargoTable({
   t,
   onOpen,
 }: {
-  rows: { id: string; label: string; count: number; volume: number }[];
+  rows: { id: string; label: string; count: number; volume: number; hasScale: boolean }[];
   fn: (v: number) => string;
   t: (k: string) => string;
   onOpen: (id: string) => void;
@@ -198,7 +199,11 @@ function CargoTable({
               {r.label}
             </TableCell>
             <TableCell className={tdNum}>{fn(r.count)}</TableCell>
-            <TableCell className={tdNum}>{fn(r.volume)}</TableCell>
+            {/* Tarozisiz karyer hajm o'lchamaydi — "0" emas, "—": nol "hech
+                narsa olib chiqilmagan" deb o'qilardi. */}
+            <TableCell className={r.hasScale ? tdNum : tdMuted}>
+              {r.hasScale ? fn(r.volume) : '—'}
+            </TableCell>
             <TableCell className={tdMuted}>-</TableCell>
             <TableCell className={tdMuted}>-</TableCell>
           </TableRow>
@@ -222,6 +227,7 @@ export function DistrictDetail() {
   const showRanking = !user?.district_id;
 
   const [range, setRange] = useState(DEFAULT_RANGE);
+  const { data: quarryList } = useQuarries();
   const { data: cargo, isLoading, isError, refetch } = useDistrictCargo(districtId, {
     date_from: range.from || undefined,
     date_to: range.to || undefined,
@@ -248,8 +254,9 @@ export function DistrictDetail() {
         label: q.name,
         count: q.count,
         volume: q.volume,
+        hasScale: quarryList?.find((x) => x.id === q.id)?.has_scale ?? true,
       })),
-    [cargo?.quarries],
+    [cargo?.quarries, quarryList],
   );
 
   // KPI numbers come off the cargo payload rather than /stats/overview, which

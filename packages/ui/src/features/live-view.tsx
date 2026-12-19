@@ -520,7 +520,11 @@ export function AgentStatusStrip({ status, flat }: { status: AgentStatus; flat?:
           {t(status.online ? 'agent_online' : 'agent_offline')}
         </b>
       </span>
-      <Meta label={t('agent_scale')} value={t(status.scale_ok ? 'agent_ok' : 'agent_fail')} />
+      {/* Tarozisiz karyerda `scale_ok` doim false — "Javob bermayapti" yolg'on
+          signal bo'lardi, shuning uchun tarozi holati umuman chiqmaydi. */}
+      {status.has_scale !== false && (
+        <Meta label={t('agent_scale')} value={t(status.scale_ok ? 'agent_ok' : 'agent_fail')} />
+      )}
       <Meta label={t('agent_cameras')} value={reported ? `${cameraOk}/${total}` : `${total}`} />
       <Meta label={t('agent_queue')} value={String(status.queue_size)} />
       {status.upload_kbps_avg > 0 && (

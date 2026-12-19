@@ -183,6 +183,9 @@ export interface Quarry {
   name: string;
   code: string;
   status: string;
+  /** Karyerda tarozi bormi (adminkada belgilanadi). `false` bo'lsa vazn, netto,
+   * hajm va tarozi holati hech qayerda ko'rsatilmaydi. */
+  has_scale: boolean;
 }
 
 export interface Material {
@@ -872,6 +875,8 @@ export interface AgentStream {
 
 export interface AgentStatus {
   quarry_id: string;
+  /** Karyerda tarozi bormi — `false` bo'lsa `scale_ok` ma'nosiz. */
+  has_scale: boolean;
   token: string | null;
   token_issued_at: string | null;
   revoked_at: string | null;
@@ -1007,11 +1012,16 @@ export async function fetchLiveSnapshot(path: string): Promise<LiveSnapshot> {
 }
 
 export const getQuarries = () => api.get<Quarry[]>('/quarries');
-export const createQuarry = (body: { district_id: string; name: string; code: string }) =>
+export const createQuarry = (body: {
+  district_id: string;
+  name: string;
+  code: string;
+  has_scale?: boolean;
+}) =>
   api.post<Quarry>('/quarries', body);
 export const updateQuarry = (
   id: string,
-  body: { name?: string; status?: 'active' | 'suspended' },
+  body: { name?: string; status?: 'active' | 'suspended'; has_scale?: boolean },
 ) => api.patch<Quarry>(`/quarries/${id}`, body);
 export const deleteQuarry = (id: string) => api.del(`/quarries/${id}`);
 

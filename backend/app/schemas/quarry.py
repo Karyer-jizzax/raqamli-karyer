@@ -19,12 +19,16 @@ class QuarryCreate(BaseModel):
     code: str
     organization_id: UUID | None = None
     status: QuarryStatus = "active"
+    # Standart True — eski mijozlar va testlar shu bilan ishlaydi; adminka
+    # formasi qiymatni doim aniq yuboradi.
+    has_scale: bool = True
 
 
 class QuarryUpdate(BaseModel):
     name: str | None = None
     status: QuarryStatus | None = None
     organization_id: UUID | None = None
+    has_scale: bool | None = None
 
 
 class QuarryOut(BaseModel):
@@ -36,6 +40,7 @@ class QuarryOut(BaseModel):
     name: str
     code: str
     status: str
+    has_scale: bool = True
 
 
 class PostCreate(BaseModel):

@@ -16,6 +16,7 @@ import {
   GRID_TH,
   localizedName,
   PageHeader,
+  ScaleBadge,
   TableSkeleton,
   useAuth,
   useFilterPanel,
@@ -39,6 +40,7 @@ export function Quarries() {
 
   const [q, setQ] = useState('');
   const [district, setDistrict] = useState('');
+  const [scale, setScale] = useState('');
   const [filtersOpen, setFiltersOpen] = useFilterPanel();
 
   const districtById = useMemo(() => {
@@ -50,6 +52,7 @@ export function Quarries() {
   const rows = quarries ?? [];
   const filtered = rows.filter((r) => {
     if (district && r.district_id !== district) return false;
+    if (scale && r.has_scale !== (scale === 'yes')) return false;
     if (q) {
       const needle = q.trim().toLowerCase();
       if (!r.name.toLowerCase().includes(needle)) return false;
@@ -66,10 +69,11 @@ export function Quarries() {
     [rows, districtById],
   );
 
-  const activeCount = (q ? 1 : 0) + (district ? 1 : 0);
+  const activeCount = (q ? 1 : 0) + (district ? 1 : 0) + (scale ? 1 : 0);
   const clear = () => {
     setQ('');
     setDistrict('');
+    setScale('');
   };
 
   const open = (quarryId: string, districtId: string) =>
@@ -98,11 +102,20 @@ export function Quarries() {
             options={districtOpts}
           />
         )}
+        <FilterSelect
+          label={t('scale_field')}
+          value={scale}
+          onChange={setScale}
+          options={[
+            ['yes', t('scale_yes')],
+            ['no', t('scale_no')],
+          ]}
+        />
       </FilterBar>
 
       <section className="rounded-2xl border bg-card p-3.5 shadow-card">
         {isLoading ? (
-          <TableSkeleton rows={8} cols={4} />
+          <TableSkeleton rows={8} cols={5} />
         ) : isError ? (
           <ErrorState onRetry={() => void refetch()} />
         ) : filtered.length === 0 ? (
@@ -120,6 +133,9 @@ export function Quarries() {
                   </th>
                   <th className={GRID_TH} scope="col">
                     {t('q_district')}
+                  </th>
+                  <th className={GRID_TH} scope="col">
+                    {t('scale_field')}
                   </th>
                   <th className={GRID_TH} scope="col">
                     {t('q_status')}
@@ -142,6 +158,9 @@ export function Quarries() {
                     <td className={cn(GRID_CTR, 'tabular-nums')}>{i + 1}</td>
                     <td className={cn(GRID_CELL, 'font-semibold text-primary')}>{r.name}</td>
                     <td className={GRID_CELL}>{districtById.get(r.district_id) ?? '—'}</td>
+                    <td className={GRID_CTR}>
+                      <ScaleBadge hasScale={r.has_scale} />
+                    </td>
                     <td className={GRID_CTR}>
                       <Chip tone={r.status === 'suspended' ? 'danger' : 'success'}>
                         {t(r.status === 'suspended' ? 'q_st_suspended' : 'q_st_active')}

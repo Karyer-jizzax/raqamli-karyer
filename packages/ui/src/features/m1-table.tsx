@@ -114,11 +114,13 @@ function VehicleHistory({
   plate,
   rows,
   matById,
+  showScale,
   onClose,
 }: {
   plate: { plate_region: string; plate_number: string };
   rows: M1Row[];
   matById: Map<string, Material>;
+  showScale: boolean;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -149,8 +151,12 @@ function VehicleHistory({
                     <th className={GRID_TH} scope="col">{t('th_post')}</th>
                     <th className={GRID_TH} scope="col">{t('th_camera')}</th>
                     <th className={GRID_TH} scope="col">{t('th_dir')}</th>
-                    <th className={GRID_TH} scope="col">{t('th_m3')}</th>
-                    <th className={GRID_TH} scope="col">{t('th_ton')}</th>
+                    {showScale && (
+                      <>
+                        <th className={GRID_TH} scope="col">{t('th_m3')}</th>
+                        <th className={GRID_TH} scope="col">{t('th_ton')}</th>
+                      </>
+                    )}
                     <th className={GRID_TH} scope="col">{t('grp_mat')}</th>
                   </tr>
                 </thead>
@@ -171,10 +177,16 @@ function VehicleHistory({
                             {t(`dir_${r.direction}`)}
                           </span>
                         </td>
-                        <td className={GRID_NUM}>{r.volume_final > 0 ? f1(r.volume_final) : '-'}</td>
-                        <td className={GRID_NUM}>
-                          {r.weight_kg > 0 ? f2(r.weight_kg / 1000) : '-'}
-                        </td>
+                        {showScale && (
+                          <>
+                            <td className={GRID_NUM}>
+                              {r.volume_final > 0 ? f1(r.volume_final) : '-'}
+                            </td>
+                            <td className={GRID_NUM}>
+                              {r.weight_kg > 0 ? f2(r.weight_kg / 1000) : '-'}
+                            </td>
+                          </>
+                        )}
                         <td className={GRID_CELL}>
                           {r.material_id ? materialName(matById.get(r.material_id), lang) : '-'}
                         </td>
@@ -250,6 +262,12 @@ export function M1Table({
   }, [quarries]);
 
   const rows = useMemo(() => data?.rows ?? [], [data]);
+
+  // Hajm/tonna faqat tarozili karyerda ma'noli (trips-table bilan bir xil qoida).
+  const focusId = quarryId ?? f.quarry;
+  const showScale = focusId
+    ? (quarries?.find((q) => q.id === focusId)?.has_scale ?? true)
+    : (quarries?.some((q) => q.has_scale) ?? true);
 
   // Filter dropdown options derived from the full (unfiltered) result set, so
   // selecting one filter never collapses the others' choices.
@@ -436,9 +454,11 @@ export function M1Table({
                     <th rowSpan={2} className={GRID_TH} scope="col">{t('th_source')}</th>
                     <th rowSpan={2} className={GRID_TH} scope="col">{t('th_plate')}</th>
                     <th colSpan={5} className={GRID_TH} scope="colgroup">{t('grp_events')}</th>
-                    <th colSpan={2} className={cn(GRID_TH, 'bg-col-ai')} scope="colgroup">
-                      {t('grp_ai')}
-                    </th>
+                    {showScale && (
+                      <th colSpan={2} className={cn(GRID_TH, 'bg-col-ai')} scope="colgroup">
+                        {t('grp_ai')}
+                      </th>
+                    )}
                     <th colSpan={1} className={cn(GRID_TH, 'bg-col-mat')} scope="colgroup">
                       {t('grp_mat')}
                     </th>
@@ -449,8 +469,12 @@ export function M1Table({
                     <th className={GRID_TH_SUB} scope="col">{t('th_time')}</th>
                     <th className={GRID_TH_SUB} scope="col">{t('th_photo')}</th>
                     <th className={GRID_TH_SUB} scope="col">{t('th_video')}</th>
-                    <th className={cn(GRID_TH_SUB, 'bg-col-ai')} scope="col">{t('th_m3')}</th>
-                    <th className={cn(GRID_TH_SUB, 'bg-col-ai')} scope="col">{t('th_ton')}</th>
+                    {showScale && (
+                      <>
+                        <th className={cn(GRID_TH_SUB, 'bg-col-ai')} scope="col">{t('th_m3')}</th>
+                        <th className={cn(GRID_TH_SUB, 'bg-col-ai')} scope="col">{t('th_ton')}</th>
+                      </>
+                    )}
                     <th className={cn(GRID_TH_SUB, 'bg-col-mat')} scope="col">{t('th_matname')}</th>
                   </tr>
                 </thead>
@@ -556,12 +580,16 @@ export function M1Table({
                             </Button>
                           )}
                         </td>
-                        <td className={GRID_NUM}>
-                          {r.volume_final > 0 ? f1(r.volume_final) : '-'}
-                        </td>
-                        <td className={GRID_NUM}>
-                          {r.weight_kg > 0 ? f2(r.weight_kg / 1000) : '-'}
-                        </td>
+                        {showScale && (
+                          <>
+                            <td className={GRID_NUM}>
+                              {r.volume_final > 0 ? f1(r.volume_final) : '-'}
+                            </td>
+                            <td className={GRID_NUM}>
+                              {r.weight_kg > 0 ? f2(r.weight_kg / 1000) : '-'}
+                            </td>
+                          </>
+                        )}
                         <td className={GRID_CELL}>
                           {r.material_id ? materialName(matById.get(r.material_id), lang) : '-'}
                         </td>
@@ -577,12 +605,16 @@ export function M1Table({
                     >
                       {t('jami')} ({filtered.length})
                     </td>
-                    <td className={cn(GRID_NUM, 'border-t-2 border-t-col-ai-rule')}>
-                      {f1(totalVol)}
-                    </td>
-                    <td className={cn(GRID_NUM, 'border-t-2 border-t-col-ai-rule')}>
-                      {f2(totalTon)}
-                    </td>
+                    {showScale && (
+                      <>
+                        <td className={cn(GRID_NUM, 'border-t-2 border-t-col-ai-rule')}>
+                          {f1(totalVol)}
+                        </td>
+                        <td className={cn(GRID_NUM, 'border-t-2 border-t-col-ai-rule')}>
+                          {f2(totalTon)}
+                        </td>
+                      </>
+                    )}
                     <td className={cn(GRID_CELL, 'border-t-2 border-t-col-ai-rule')} />
                   </tr>
                 </tfoot>
@@ -590,17 +622,22 @@ export function M1Table({
             </DataTable>
 
             <p className="mt-2.5 mb-0 text-data text-muted-foreground">
-              {t('total_events')}: <b className="text-foreground tabular-nums">{filtered.length}</b>{' '}
-              · {t('total_vol')}:{' '}
-              <b className="text-foreground tabular-nums">
-                {f2(totalVol)}
-                <Unit>{t('vol_unit')}</Unit>
-              </b>{' '}
-              ·{' '}
-              <b className="text-foreground tabular-nums">
-                {f2(totalTon)}
-                <Unit>t</Unit>
-              </b>
+              {t('total_events')}: <b className="text-foreground tabular-nums">{filtered.length}</b>
+              {showScale && (
+                <>
+                  {' '}
+                  · {t('total_vol')}:{' '}
+                  <b className="text-foreground tabular-nums">
+                    {f2(totalVol)}
+                    <Unit>{t('vol_unit')}</Unit>
+                  </b>{' '}
+                  ·{' '}
+                  <b className="text-foreground tabular-nums">
+                    {f2(totalTon)}
+                    <Unit>t</Unit>
+                  </b>
+                </>
+              )}
             </p>
           </>
         )}
@@ -612,6 +649,7 @@ export function M1Table({
           plate={history}
           rows={historyRows}
           matById={matById}
+          showScale={showScale}
           onClose={() => setHistory(null)}
         />
       )}

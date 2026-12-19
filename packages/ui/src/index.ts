@@ -70,6 +70,7 @@ export { AuthProvider, RequireAuth, useAuth, ProfileMenu } from './auth';
 export { RegionMap } from './map';
 export { ProtocolDocument, ProtocolViewer } from './protocol';
 export { PublicWaybill, WaybillSheet, WaybillViewer } from './waybill';
+export { ScaleBadge, ScaleChoice } from './scale';
 export { exportM1ToExcel, type ExportM1Options } from './export-events';
 
 // Data screens shared by web-department and web-quarry

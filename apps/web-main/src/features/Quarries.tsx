@@ -29,6 +29,8 @@ import {
   PaginationNext,
   PaginationPrevious,
   PasswordInput,
+  ScaleBadge,
+  ScaleChoice,
   Select,
   SelectContent,
   SelectItem,
@@ -78,6 +80,8 @@ function NewQuarryModal({ onClose }: { onClose: () => void }) {
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
   const [districtId, setDistrictId] = useState('');
+  // Aksariyat karyerlarda tarozi yo'q — standart shu, kerak bo'lsa bir bosishda.
+  const [hasScale, setHasScale] = useState(false);
   const [err, setErr] = useState('');
 
   const pending = create.isPending || createUser.isPending;
@@ -92,7 +96,12 @@ function NewQuarryModal({ onClose }: { onClose: () => void }) {
     }
     try {
       const code = `${slugCode(name)}-Q${Date.now().toString().slice(-5)}`;
-      const quarry = await create.mutateAsync({ name, code, district_id: district.id });
+      const quarry = await create.mutateAsync({
+        name,
+        code,
+        district_id: district.id,
+        has_scale: hasScale,
+      });
       await createUser.mutateAsync({
         username: login,
         password,
@@ -139,6 +148,7 @@ function NewQuarryModal({ onClose }: { onClose: () => void }) {
           </SelectContent>
         </Select>
       </div>
+      <ScaleChoice value={hasScale} onChange={setHasScale} disabled={pending} />
     </ModalForm>
   );
 }
@@ -153,6 +163,7 @@ function EditQuarryModal({ quarry, onClose }: { quarry: Quarry; onClose: () => v
   const [status, setStatus] = useState<'active' | 'suspended'>(
     quarry.status === 'suspended' ? 'suspended' : 'active',
   );
+  const [hasScale, setHasScale] = useState(quarry.has_scale);
   // null = untouched (operator loads async, so seed lazily from the fetch)
   const [login, setLogin] = useState<string | null>(null);
   const [password, setPassword] = useState('');
@@ -164,7 +175,7 @@ function EditQuarryModal({ quarry, onClose }: { quarry: Quarry; onClose: () => v
     e.preventDefault();
     setErr('');
     try {
-      await update.mutateAsync({ id: quarry.id, body: { name, status } });
+      await update.mutateAsync({ id: quarry.id, body: { name, status, has_scale: hasScale } });
       if (operator) {
         const newLogin = login?.trim();
         const body = {
@@ -203,6 +214,14 @@ function EditQuarryModal({ quarry, onClose }: { quarry: Quarry; onClose: () => v
           </SelectContent>
         </Select>
       </div>
+
+      <ScaleChoice value={hasScale} onChange={setHasScale} disabled={pending} />
+      {/* Ma'lumot o'chmaydi — faqat ko'rinmay qoladi; adminni xotirjam qilish uchun. */}
+      {quarry.has_scale && !hasScale && (
+        <p className="m-0 rounded-lg border border-warning/30 bg-warning-tint px-3 py-2 text-xs text-warning">
+          {t('scale_off_note')}
+        </p>
+      )}
 
       <div className="mt-1 border-t pt-3">
         <div className="text-muted-foreground mb-2 text-xs font-semibold">{t('q_operator')}</div>
@@ -415,11 +434,13 @@ function Stats({ quarries, districtCount }: { quarries: Quarry[]; districtCount:
   const { t } = useTranslation();
   const active = quarries.filter((q) => q.status === 'active').length;
   const suspended = quarries.length - active;
+  const withScale = quarries.filter((q) => q.has_scale).length;
   return (
-    <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
       <StatCard label={t('m_stat_total')} value={quarries.length} dotClass="bg-primary" />
       <StatCard label={t('m_stat_active')} value={active} dotClass="bg-[#10b981]" />
       <StatCard label={t('m_stat_suspended')} value={suspended} dotClass="bg-[#f59e0b]" />
+      <StatCard label={t('stat_with_scale')} value={withScale} dotClass="bg-info" />
       <StatCard label={t('m_stat_districts')} value={districtCount} dotClass="bg-primary" />
     </div>
   );
@@ -430,13 +451,17 @@ const PG_BTN =
 
 const PAGE_SIZE = 10;
 
+type ScaleFilter = 'all' | 'yes' | 'no';
+
 function QuarryTable({
   search,
   districtFilter,
+  scaleFilter,
   districtMap,
 }: {
   search: string;
   districtFilter: string;
+  scaleFilter: ScaleFilter;
   districtMap: Map<string, District>;
 }) {
   const { t } = useTranslation();
@@ -457,6 +482,7 @@ function QuarryTable({
   const q = search.trim().toLowerCase();
   const filtered = quarries.filter((it) => {
     if (districtFilter && it.district_id !== districtFilter) return false;
+    if (scaleFilter !== 'all' && it.has_scale !== (scaleFilter === 'yes')) return false;
     if (!q) return true;
     return it.name.toLowerCase().includes(q) || it.code.toLowerCase().includes(q);
   });
@@ -476,6 +502,7 @@ function QuarryTable({
           <TableRow className="hover:bg-transparent">
             <TableHead className={TH}>{t('q_name')}</TableHead>
             <TableHead className={TH}>{t('q_district')}</TableHead>
+            <TableHead className={TH}>{t('scale_field')}</TableHead>
             <TableHead className={TH}>{t('q_status')}</TableHead>
             <TableHead className={cn(TH, 'text-right')}>{t('q_actions')}</TableHead>
           </TableRow>
@@ -493,6 +520,9 @@ function QuarryTable({
                 </TableCell>
                 <TableCell className="px-[18px] py-[13px] text-sm text-[#475569]">
                   {d ? districtName(d) : '—'}
+                </TableCell>
+                <TableCell className="px-[18px] py-[13px]">
+                  <ScaleBadge hasScale={it.has_scale} />
                 </TableCell>
                 <TableCell className="px-[18px] py-[13px]">
                   <StatusDot active={it.status === 'active'} />
@@ -628,6 +658,7 @@ export function Quarries() {
   const [modalOpen, setModalOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [districtFilter, setDistrictFilter] = useState('');
+  const [scaleFilter, setScaleFilter] = useState<ScaleFilter>('all');
   const { data: quarries } = useQuarries();
   const { data: districts } = useDistricts();
 
@@ -674,6 +705,18 @@ export function Quarries() {
                 ))}
               </SelectContent>
             </Select>
+            <Select value={scaleFilter} onValueChange={(v) => setScaleFilter(v as ScaleFilter)}>
+              <SelectTrigger className="w-40" aria-label={t('scale_field')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">
+                  {t('scale_field')}: {t('scale_filter_all')}
+                </SelectItem>
+                <SelectItem value="yes">{t('scale_yes')}</SelectItem>
+                <SelectItem value="no">{t('scale_no')}</SelectItem>
+              </SelectContent>
+            </Select>
             <Button onClick={() => setModalOpen(true)}>
               <PlusIcon />
               {t('q_add')}
@@ -681,7 +724,12 @@ export function Quarries() {
           </div>
         </header>
 
-        <QuarryTable search={search} districtFilter={districtFilter} districtMap={districtMap} />
+        <QuarryTable
+          search={search}
+          districtFilter={districtFilter}
+          scaleFilter={scaleFilter}
+          districtMap={districtMap}
+        />
       </div>
 
       {modalOpen && <NewQuarryModal onClose={() => setModalOpen(false)} />}
